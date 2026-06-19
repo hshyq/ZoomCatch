@@ -26,33 +26,103 @@
   border-radius: 12px;
   border: 1px solid #e0e0e0;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
-  padding: 20px;
+  padding: 12px 16px 16px;
   cursor: default;
   user-select: none;
 }
 
+/* ---- header ---- */
+
+.zoom-catch-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 6px;
+}
+
+.zoom-catch-settings-btn {
+  background: none;
+  border: none;
+  font-size: 12px;
+  color: #888;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  margin-top: 7px;
+}
+
+.zoom-catch-settings-btn:hover {
+  color: #333;
+}
+
 .zoom-catch-close {
-  position: absolute;
-  top: 8px;
-  right: 12px;
   font-size: 24px;
   color: #999;
   cursor: pointer;
   line-height: 1;
+  margin-left: auto;
 }
 
 .zoom-catch-close:hover {
   color: #333;
 }
 
+/* ---- mode dropdown ---- */
+
+.zoom-catch-dropdown {
+  display: none;
+  position: absolute;
+  top: 34px;
+  left: 16px;
+  right: 16px;
+  background: white;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  z-index: 10;
+  overflow: hidden;
+}
+
+.zoom-catch-dropdown.visible {
+  display: block;
+}
+
+.zoom-catch-dropdown-item {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+}
+
+.zoom-catch-dropdown-item:hover {
+  background: #f5f5f5;
+}
+
+.zoom-catch-dropdown-item:first-child {
+  border-radius: 8px 8px 0 0;
+}
+
+.zoom-catch-dropdown-item:last-child {
+  border-radius: 0 0 8px 8px;
+}
+
+/* ---- display (数字区) ---- */
+
 .zoom-catch-display {
   font-size: 56px;
   font-weight: 700;
   text-align: center;
   color: #333;
-  margin: 10px 0 12px;
+  margin: 6px 0 12px;
   font-variant-numeric: tabular-nums;
+  transition: filter 0.5s ease-in;
 }
+
+.zoom-catch-display.blind-active {
+  filter: blur(12px);
+}
+
+/* ---- input row ---- */
 
 .zoom-catch-input-row {
   display: flex;
@@ -95,6 +165,8 @@
 .zoom-catch-btn.confirm-btn:hover {
   background: #3A7BC8;
 }
+
+/* ---- buttons ---- */
 
 .zoom-catch-buttons {
   display: flex;

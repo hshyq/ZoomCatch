@@ -5,6 +5,46 @@
   let currentValue = 0.10;
   let intervalId = null;
   let customMaxValue = 3.00; // 用户通过确定按钮设置的最大值，默认 3.00
+  let currentMode = 'normal';
+  let modeDropdown = null;
+
+  const MODES = {
+    normal: {
+      name: '普通模式',
+      onStart(displayEl) {
+        displayEl.classList.remove('blind-active');
+      },
+      onPause(displayEl) {
+        displayEl.classList.remove('blind-active');
+      }
+    },
+    blind: {
+      name: '散光模式',
+      onStart(displayEl, immediate) {
+        displayEl.classList.remove('blind-active');
+        if (immediate) {
+          // 循环中切换过来：直接模糊，无过渡
+          displayEl.style.transition = 'none';
+          displayEl.classList.add('blind-active');
+          requestAnimationFrame(() => {
+            displayEl.style.transition = '';
+          });
+        } else {
+          // startLoop / resetLoop：先清晰再 0.5s 模糊
+          void displayEl.offsetWidth;
+          displayEl.classList.add('blind-active');
+        }
+      },
+      onPause(displayEl) {
+        // 立刻变清晰
+        displayEl.style.transition = 'none';
+        displayEl.classList.remove('blind-active');
+        requestAnimationFrame(() => {
+          displayEl.style.transition = '';
+        });
+      }
+    }
+  };
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === "showPanel") {
@@ -16,6 +56,7 @@
     if (panel) hidePanel();
     originalZoom = parseFloat(document.body.style.zoom) || 1;
     currentValue = 0.10;
+    currentMode = 'normal';
     createPanel();
     startLoop();
   }
@@ -31,6 +72,18 @@
     const content = document.createElement("div");
     content.className = "zoom-catch-content";
 
+    // ---- header ----
+    const header = document.createElement("div");
+    header.className = "zoom-catch-header";
+
+    const settingsBtn = document.createElement("button");
+    settingsBtn.className = "zoom-catch-settings-btn";
+    settingsBtn.textContent = "设置";
+    settingsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleModeDropdown();
+    });
+
     const closeBtn = document.createElement("span");
     closeBtn.className = "zoom-catch-close";
     closeBtn.innerHTML = "×";
@@ -39,11 +92,32 @@
       hidePanel();
     });
 
+    header.appendChild(settingsBtn);
+    header.appendChild(closeBtn);
+
+    // ---- mode dropdown ----
+    modeDropdown = document.createElement("div");
+    modeDropdown.className = "zoom-catch-dropdown";
+
+    Object.entries(MODES).forEach(([id, mode]) => {
+      const item = document.createElement("div");
+      item.className = "zoom-catch-dropdown-item";
+      item.textContent = mode.name + (currentMode === id ? ' ✓' : '');
+      item.dataset.modeId = id;
+      item.addEventListener("click", (e) => {
+        e.stopPropagation();
+        switchMode(id);
+        hideDropdown();
+      });
+      modeDropdown.appendChild(item);
+    });
+
+    // ---- display ----
     const display = document.createElement("div");
     display.className = "zoom-catch-display";
     display.textContent = "0.10";
 
-    // 输入框区域
+    // ---- input row ----
     const inputRow = document.createElement("div");
     inputRow.className = "zoom-catch-input-row";
 
@@ -68,6 +142,7 @@
     inputRow.appendChild(maxInput);
     inputRow.appendChild(confirmBtn);
 
+    // ---- buttons ----
     const buttons = document.createElement("div");
     buttons.className = "zoom-catch-buttons";
 
@@ -93,7 +168,9 @@
     buttons.appendChild(applyBtn);
     buttons.appendChild(restoreBtn);
 
-    content.appendChild(closeBtn);
+    // ---- assemble ----
+    content.appendChild(header);
+    content.appendChild(modeDropdown);
     content.appendChild(display);
     content.appendChild(inputRow);
     content.appendChild(buttons);
@@ -103,6 +180,14 @@
 
     document.body.appendChild(panel);
 
+    // ---- close dropdown when clicking content (but not dropdown) ----
+    content.addEventListener("click", (e) => {
+      if (!e.target.closest(".zoom-catch-dropdown") && e.target !== settingsBtn) {
+        hideDropdown();
+      }
+    });
+
+    // ---- button handlers ----
     pauseBtn.addEventListener("click", () => {
       pauseLoop();
     });
@@ -131,18 +216,51 @@
     updateButtonStates();
   }
 
+  // ==================== mode ====================
+
+  function switchMode(modeId) {
+    if (!MODES[modeId]) return;
+    currentMode = modeId;
+    if (isRunning) {
+      const display = panel ? panel.querySelector(".zoom-catch-display") : null;
+      if (display) MODES[currentMode].onStart(display, true);
+    }
+  }
+
+  function toggleModeDropdown() {
+    if (!modeDropdown) return;
+    const isOpen = modeDropdown.classList.contains("visible");
+    if (isOpen) {
+      hideDropdown();
+      return;
+    }
+    // 刷新勾选标记
+    modeDropdown.querySelectorAll(".zoom-catch-dropdown-item").forEach(item => {
+      item.textContent = MODES[item.dataset.modeId].name + (currentMode === item.dataset.modeId ? ' ✓' : '');
+    });
+    modeDropdown.classList.add("visible");
+  }
+
+  function hideDropdown() {
+    if (modeDropdown) {
+      modeDropdown.classList.remove("visible");
+    }
+  }
+
+  // ==================== input ====================
+
   function confirmInput(maxInput) {
     const raw = parseFloat(maxInput.value);
-    // 校验：必须是 (0.1, 3]，保留2位小数
     if (isNaN(raw) || raw <= 0.1 || raw > 3) {
       maxInput.value = customMaxValue.toFixed(2);
       return;
     }
-    // 补齐2位小数
     const fixed = Math.round(raw * 100) / 100;
     maxInput.value = fixed.toFixed(2);
     customMaxValue = fixed;
   }
+
+  // ==================== button states ====================
 
   function updateButtonStates() {
     if (!panel) return;
@@ -159,11 +277,16 @@
     }
   }
 
+  // ==================== loop ====================
+
   function startLoop() {
     isRunning = true;
     currentValue = 0.10;
     updateDisplay();
     updateButtonStates();
+
+    const display = panel.querySelector(".zoom-catch-display");
+    if (display) MODES[currentMode].onStart(display, false);
 
     intervalId = setInterval(() => {
       currentValue = Math.round((currentValue + 0.01) * 100) / 100;
@@ -180,6 +303,10 @@
       intervalId = null;
     }
     isRunning = false;
+
+    const display = panel ? panel.querySelector(".zoom-catch-display") : null;
+    if (display) MODES[currentMode].onPause(display);
+
     updateButtonStates();
   }
 
@@ -201,6 +328,8 @@
       }
     }
   }
+
+  // ==================== zoom ====================
 
   function applyZoom() {
     document.body.style.zoom = currentValue;
@@ -234,6 +363,8 @@
     }
   }
 
+  // ==================== cleanup ====================
+
   function hidePanel() {
     if (intervalId) {
       clearInterval(intervalId);
@@ -243,6 +374,7 @@
       panel.remove();
       panel = null;
     }
+    modeDropdown = null;
     isRunning = false;
   }
 })();
