@@ -16,6 +16,12 @@
       },
       onPause(displayEl) {
         displayEl.classList.remove('blind-active');
+      },
+      onApply(panel, zoomValue) {
+        applyInverseScale(panel, zoomValue);
+      },
+      onRestore(panel, zoomValue) {
+        applyInverseScale(panel, zoomValue);
       }
     },
     blind: {
@@ -42,9 +48,57 @@
         requestAnimationFrame(() => {
           displayEl.style.transition = '';
         });
+      },
+      onApply(panel, zoomValue) {
+        applyInverseScale(panel, zoomValue);
+      },
+      onRestore(panel, zoomValue) {
+        applyInverseScale(panel, zoomValue);
+      }
+    },
+    followZoom: {
+      name: '跟随缩放模式',
+      onStart(displayEl) {
+        displayEl.classList.remove('blind-active');
+      },
+      onPause(displayEl) {
+        displayEl.classList.remove('blind-active');
+      },
+      onApply(panel, zoomValue) {
+        // 不做反向缩放，并清除可能残留的反向缩放
+        resetInverseScale(panel);
+      },
+      onRestore(panel, zoomValue) {
+        // 不做反向缩放，并清除可能残留的反向缩放
+        resetInverseScale(panel);
       }
     }
   };
+
+  function applyInverseScale(panel, zoomValue) {
+    const content = panel.querySelector(".zoom-catch-content");
+    if (content) {
+      const scale = 1 / zoomValue;
+      content.style.transform = `scale(${scale})`;
+      content.style.transformOrigin = "top right";
+      content.style.left = 'auto';
+      content.style.right = '10px';
+      content.style.top = '60px';
+      content.style.bottom = 'auto';
+    }
+  }
+
+  function resetInverseScale(panel) {
+    const content = panel.querySelector(".zoom-catch-content");
+    if (content) {
+      content.style.transform = '';
+      content.style.transformOrigin = '';
+      content.style.left = '';
+      content.style.right = '';
+      content.style.top = '';
+      content.style.bottom = '';
+    }
+  }
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === "showPanel") {
@@ -333,34 +387,12 @@
 
   function applyZoom() {
     document.body.style.zoom = currentValue;
-    if (panel) {
-        const content = panel.querySelector(".zoom-catch-content");
-        if (content) {
-            const scale = 1 / currentValue;
-            content.style.transform = `scale(${scale})`;
-            content.style.transformOrigin = "top right";
-            content.style.left = 'auto';
-            content.style.right = '10px';
-            content.style.top = '60px';
-            content.style.bottom = 'auto';
-        }
-    }
+    if (panel) MODES[currentMode].onApply(panel, currentValue);
   }
 
   function restoreZoom() {
     document.body.style.zoom = originalZoom;
-    if (panel) {
-        const content = panel.querySelector(".zoom-catch-content");
-        if (content) {
-            const scale = 1 / originalZoom;
-            content.style.transform = `scale(${scale})`;
-            content.style.transformOrigin = "top right";
-            content.style.left = 'auto';
-            content.style.right = '10px';
-            content.style.top = '60px';
-            content.style.bottom = 'auto';
-        }
-    }
+    if (panel) MODES[currentMode].onRestore(panel, originalZoom);
   }
 
   // ==================== cleanup ====================
